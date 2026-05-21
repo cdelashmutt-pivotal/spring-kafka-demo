@@ -1,0 +1,10 @@
+---
+applications:
+  - name: spring-kafka-demo
+    path: target/spring-kafka-demo-0.0.1-SNAPSHOT.jar
+    memory: 1G
+    env:
+      JBP_CONFIG_OPEN_JDK_JRE: '{ jre: { version: 21.+ } }'  # classic Java buildpack
+      BP_JVM_VERSION: "21"                                      # Paketo buildpack
+    services:
+      - kafka-test

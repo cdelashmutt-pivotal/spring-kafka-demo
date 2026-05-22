@@ -53,10 +53,21 @@ public class KafkaCfEnvProcessor implements ApplicationListener<ApplicationEnvir
                 props.put("spring.kafka.bootstrap-servers", String.join(",", brokers));
             }
 
-            // --- Security protocol (applies to producer + consumer; streams gets its own below) ---
-            String protocol = (String) creds.get("security_protocol");
+            // --- Security protocol ---
+            // tls.enable:true means the broker requires TLS regardless of what security_protocol says.
+            // Guard against Jackson deserialising the JSON boolean as either Boolean or String.
+            @SuppressWarnings("unchecked")
+            Map<String, Object> tls = (Map<String, Object>) creds.get("tls");
+            boolean tlsEnabled = tls != null &&
+                    "true".equalsIgnoreCase(String.valueOf(tls.get("enable")));
+
+            String protocol = tlsEnabled ? "SASL_SSL" : (String) creds.get("security_protocol");
             if (protocol != null) {
+                // Set via both paths: the first-class Spring Boot property and the direct
+                // pass-through map, because Spring Boot 4 may not pick up the first-class
+                // binding from a programmatic MapPropertySource.
                 props.put("spring.kafka.security.protocol", protocol);
+                props.put("spring.kafka.properties.security.protocol", protocol);
                 props.put("spring.kafka.streams.properties.security.protocol", protocol);
             }
 
@@ -73,7 +84,7 @@ public class KafkaCfEnvProcessor implements ApplicationListener<ApplicationEnvir
                         loginModuleFor(mechanism), username, password
                 );
 
-                // Producer / consumer
+                // Producer, consumer, and admin all inherit from spring.kafka.properties.*
                 props.put("spring.kafka.properties.sasl.mechanism", mechanism);
                 props.put("spring.kafka.properties.sasl.jaas.config", jaasConfig);
 
